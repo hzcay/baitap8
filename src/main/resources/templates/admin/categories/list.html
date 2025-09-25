@@ -9,7 +9,8 @@
             <div class="card-header">List Category</div>
             <div class="card-body">
 
-                <div class="mb-3 text-end">
+                <div class="mb-3 d-flex justify-content-between">
+                    <button id="btnReload" class="btn btn-secondary">Reload</button>
                     <a th:href="@{/admin/categories/add}" class="btn btn-success">
                         <i class="fa fa-plus"></i> Add Category
                     </a>
@@ -28,25 +29,7 @@
                         <th>Action</th>
                     </tr>
                     </thead>
-                    <tbody>
-                    <tr th:each="category : ${categories}">
-                        <td scope="row">[[${category.id}]]</td>
-                        <td th:text="${category.name}"></td>
-                        <td>
-                        	<img th:src="${category.image}" width="120">
-                        </td>
-                        <td>
-                            <a th:href="@{/admin/categories/edit/{id}(id=${category.id})}"
-                               class="btn btn-outline-warning">
-                                <i class="fa fa-edit"></i>
-                            </a>
-                            <a th:href="@{/admin/categories/delete/{id}(id=${category.id})}"
-                               class="btn btn-outline-danger"
-                               onclick="return confirm('Are you sure to delete this category?')">
-                                <i class="fa fa-trash"></i>
-                            </a>
-                        </td>
-                    </tr>
+                    <tbody id="tbodyCategories">
                     </tbody>
                 </table>
 
@@ -54,5 +37,57 @@
         </div>
     </div>
 </section>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const tbody = document.getElementById('tbodyCategories');
+  const btnReload = document.getElementById('btnReload');
+
+  async function loadCategories() {
+    try {
+      const res = await fetch('/api/categories/search?page=0&size=1000');
+      if (!res.ok) {
+        alert('API error ' + res.status);
+        return;
+      }
+      const pageData = await res.json();
+      const data = pageData.content || [];
+      tbody.innerHTML = '';
+      data.forEach(c => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${c.id}</td>
+        <td>${c.name ?? ''}</td>
+        <td>${c.image ? `<img src="${c.image.startsWith('/uploads/') ? c.image : '/uploads/' + c.image}" width="120">` : ''}</td>
+        <td>
+          <a href="/admin/categories/edit/${c.id}" class="btn btn-outline-warning"><i class="fa fa-edit"></i></a>
+          <button data-id="${c.id}" class="btn btn-outline-danger btn-delete"><i class="fa fa-trash"></i></button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('.btn-delete').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          const id = e.currentTarget.getAttribute('data-id');
+          if (!confirm('Are you sure to delete this category?')) return;
+          const resp = await fetch(`/api/categories/${id}`, { method: 'DELETE' });
+          if (resp.ok) {
+            await loadCategories();
+          } else {
+            alert('Delete failed');
+          }
+        });
+      });
+    } catch (err) {
+      console.error(err);
+      alert('Cannot load categories. See console for details.');
+    }
+  }
+
+  btnReload.addEventListener('click', loadCategories);
+  loadCategories();
+});
+</script>
 
 </html>
